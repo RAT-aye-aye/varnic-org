@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="varnic.org command combiner: turn a list of Minecraft Java commands into one command that builds a command block tower.">
+<title>Command Combiner — varnic.org</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: dark; }
+  body { max-width: 52rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 ui-monospace, Consolas, Menlo, monospace; }
+  textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; }
+  #src { white-space: pre; }
+  #out { word-break: break-all; }
+  label { display: block; margin: .4rem 0; }
+  #warn { color: #ff9b85; }
+  #tower { display: grid; gap: 4px; justify-content: start; overflow-x: auto; }
+  #tower b { width: 44px; height: 44px; display: grid; place-items: center; }
+  .repeat, .chain, .impulse { color: #fff; }
+  .repeat { background: #6a48c9; }
+  .chain { background: #2f9e88; }
+  .impulse { background: #d97a2b; }
+  .cond { outline: 3px solid #fff9; outline-offset: -3px; }
+  .you { outline: 1px dashed; outline-offset: -1px; }
+  th, td { text-align: left; vertical-align: top; padding: .3rem 1rem .3rem 0; }
+</style>
+</head>
+<body>
+<p><a href="../">&larr; varnic.org</a></p>
+<h1>Command Combiner</h1>
+<p>Type your commands, one per line. You get a single command that builds the whole command block tower when you run it from one command block. For Minecraft Java Edition.</p>
+
+<h2>Your commands</h2>
+<textarea id="src" rows="12" spellcheck="false" aria-label="Commands, one per line"></textarea>
+<p><small>The commands in the box are an example. Replace them with your own.</small></p>
+<label>Game version <select id="ver"><option value="new">1.21.11 or newer</option><option value="old">1.13 to 1.21.10</option></select></label>
+<label>Tower height (blocks) <input id="height" type="number" min="1" max="60" value="6"></label>
+<label>Gap from your command block <input id="gap" type="number" min="1" max="30" value="2"></label>
+<label><input id="quiet" type="checkbox" checked> Hide command block chat output</label>
+<label><input id="clean" type="checkbox" checked> Installer removes itself</label>
+<label><input id="spacer" type="checkbox"> Armor stand spacer (breaks on 26.2)</label>
+
+<h2>The one command</h2>
+<textarea id="out" rows="7" readonly spellcheck="false" aria-label="Combined command"></textarea>
+<p><button id="copy" type="button">Copy command</button> <span id="said" role="status"></span></p>
+<p><progress id="meter" max="32500" value="0"></progress> <span id="len"></span></p>
+<ul id="warn"></ul>
+
+<h2>What it builds</h2>
+<div id="tower"></div>
+<p><small><span class="repeat">&nbsp;Repeat&nbsp;</span> <span class="chain">&nbsp;Chain&nbsp;</span> <span class="impulse">&nbsp;Impulse&nbsp;</span> <span class="you">&nbsp;Your command block&nbsp;</span></small></p>
+<p id="sum"></p>
+<p><small>Numbers on the blocks are the order they run in. The arrow is the way each block faces. This side view looks north, so east is to the right.</small></p>
+
+<h2>How to use it</h2>
+<ol>
+<li>Give yourself a command block: <code>/give @s minecraft:command_block</code></li>
+<li>Place it on flat ground with empty space above it and to the east.</li>
+<li>Paste the combined command into it and power it with a button or redstone block.</li>
+<li>The tower appears to the east and starts running. The installer deletes itself.</li>
+</ol>
+
+<h2>Line prefixes</h2>
+<table><thead><tr><th>Start a line with</th><th>What happens</th></tr></thead><tbody>
+<tr><td><code>(nothing)</code></td><td>First line becomes a repeat block, every later one a chain block.</td></tr>
+<tr><td><code>INIT:</code></td><td>Runs once during install and is not placed as a block. Here <code>~ ~ ~</code> is two blocks above your command block.</td></tr>
+<tr><td><code>REPEAT:</code> <code>CHAIN:</code></td><td>Forces that block type. Both are set to Always Active.</td></tr>
+<tr><td><code>IMPULSE:</code></td><td>An orange block that waits for redstone.</td></tr>
+<tr><td><code>COND:</code></td><td>A conditional chain block. Also works as <code>REPEAT,COND:</code> and so on.</td></tr>
+<tr><td><code>#</code></td><td>A note. The line is ignored.</td></tr>
+</tbody></table>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LIMIT=32500;
+const BLOCK={repeat:'repeating_command_block',chain:'chain_command_block',impulse:'command_block'};
+const rel=n=>n?'~'+n:'~';
+const quote=(s,ch)=>ch+s.replace(/\\/g,'\\\\').split(ch).join('\\'+ch)+ch;
+
+function parse(text){
+  const init=[],blocks=[];
+  for(const raw of text.split(/\r?\n/)){
+    let line=raw.trim(),type=null,cond=false;
+    if(!line||line[0]==='#')continue;
+    const m=line.match(/^(INIT|REPEAT|IMPULSE|CHAIN|COND)(\s*,\s*COND)?\s*:\s*/i);
+    if(m){const k=m[1].toUpperCase();if(k==='COND')cond=true;else{type=k.toLowerCase();cond=!!m[2]}line=line.slice(m[0].length).trim()}
+    line=line.replace(/^\//,'');
+    if(!line)continue;
+    if(type==='init')init.push(line);
+    else blocks.push({type:type||(blocks.length?'chain':'repeat'),cond,cmd:line});
+  }
+  return {init,blocks};
+}
+
+function layout(blocks,H){
+  return blocks.map((b,i)=>{
+    const c=Math.floor(i/H),r=i%H,up=c%2===0,turn=r===H-1&&i<blocks.length-1;
+    return {...b,i,c,y:up?r:H-1-r,facing:turn?'east':up?'up':'down',badCond:b.cond&&H>1&&((r===0&&c>0)||turn)};
+  });
+}
+
+function build(text,o){
+  const {init,blocks}=parse(text),placed=layout(blocks,o.height),warn=[],run=[];
+  if(o.quiet)run.push('gamerule '+(o.ver==='new'?'command_block_output':'commandBlockOutput')+' false');
+  run.push(...init);
+  for(const b of placed)run.push('setblock '+rel(o.gap+b.c)+' '+rel(b.y-2)+' ~ minecraft:'+BLOCK[b.type]+'[facing='+b.facing+',conditional='+b.cond+']{auto:'+(b.type==='impulse'?0:1)+'b,Command:'+quote(b.cmd,'"')+'}');
+  if(o.clean)run.push('setblock ~ ~1 ~ minecraft:command_block{auto:1b,Command:"fill ~ ~ ~ ~ ~-3 ~ minecraft:air"}');
+  run.push('kill @e[type=minecraft:command_block_minecart,distance=..1]');
+  const carts=run.map(c=>'{id:"minecraft:command_block_minecart",Command:'+quote(c,"'")+'}').join(',');
+  let rail='{id:"minecraft:falling_block",BlockState:{Name:"minecraft:activator_rail"},Time:1,Passengers:['+carts+']}';
+  if(o.stand)rail='{id:"minecraft:armor_stand",Health:0f,Passengers:['+rail+']}';
+  const cmd='summon minecraft:falling_block ~ ~1 ~ {BlockState:{Name:"minecraft:redstone_block"},Time:1,Passengers:['+rail+']}';
+  if(!init.length&&!placed.length)warn.push('There are no commands yet. Type at least one line.');
+  if(cmd.length>LIMIT)warn.push('Too long for a command block by '+(cmd.length-LIMIT).toLocaleString()+' characters. Split it into two installs.');
+  for(const b of placed)if(b.badCond)warn.push('Block '+(b.i+1)+' is conditional but sits on a corner of the tower, so it would check the wrong neighbour. Change the tower height or move the line.');
+  if(placed.some(b=>b.type==='impulse'))warn.push('Impulse blocks only run when you power them with redstone.');
+  return {cmd,placed,init,warn};
+}
+
+const ARROW={up:'↑',down:'↓',east:'→'};
+const opts=()=>({ver:$('ver').value,height:Math.min(60,Math.max(1,+$('height').value||6)),gap:Math.min(30,Math.max(1,+$('gap').value||2)),quiet:$('quiet').checked,clean:$('clean').checked,stand:$('spacer').checked});
+
+function render(){
+  const o=opts(),r=build($('src').value,o);
+  $('out').value=r.cmd;
+  $('len').textContent=r.cmd.length.toLocaleString()+' / '+LIMIT.toLocaleString()+' characters';
+  $('meter').value=Math.min(LIMIT,r.cmd.length);
+  $('warn').innerHTML=r.warn.map(w=>'<li>'+esc(w)+'</li>').join('');
+  const rows=Math.max(1,Math.min(o.height,r.placed.length||1));
+  const cell=(col,y,cls,txt,tip)=>'<b class="'+cls+'" style="grid-column:'+col+';grid-row:'+(rows-y)+'" title="'+esc(tip)+'">'+txt+'</b>';
+  $('tower').style.gridTemplateRows='repeat('+rows+',44px)';
+  $('tower').innerHTML=cell(1,0,'you','you','Your command block. It is removed after install.')+r.placed.map(b=>cell(o.gap+b.c+1,b.y,b.type+(b.cond?' cond':''),(b.i+1)+ARROW[b.facing],b.cmd)).join('');
+  const n=r.placed.length,k=r.init.length;
+  $('sum').textContent=n+' command block'+(n===1?'':'s')+' placed, '+k+' command'+(k===1?'':'s')+' run once at install. Hover a block to see its command.';
+  try{localStorage.setItem('combiner-draft',JSON.stringify({src:$('src').value,o}))}catch(e){}
+}
+
+const SAMPLE=['# Midas touch: tagged players turn the ground to gold','INIT: tellraw @a {"text":"Installed. Run /tag @s add midas","color":"gold"}','execute as @a[tag=midas] at @s if data entity @s {OnGround:1b} unless block ~ ~-1 ~ #minecraft:air run setblock ~ ~-1 ~ minecraft:gold_block','','# Exploding arrows','execute as @e[type=minecraft:arrow,nbt={inGround:1b}] at @s run summon minecraft:tnt ~ ~ ~ {fuse:0}','kill @e[type=minecraft:arrow,nbt={inGround:1b}]'].join('\n');
+
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem('combiner-draft'))}catch(e){}
+$('src').value=saved&&typeof saved.src==='string'?saved.src:SAMPLE;
+if(saved&&saved.o){const o=saved.o;if(o.ver==='old'||o.ver==='new')$('ver').value=o.ver;if(+o.height)$('height').value=+o.height;if(+o.gap)$('gap').value=+o.gap;for(const id of ['quiet','clean'])if(typeof o[id]==='boolean')$(id).checked=o[id]}
+for(const id of ['src','ver','height','gap','quiet','clean','spacer'])$(id).addEventListener('input',render);
+$('copy').addEventListener('click',()=>{
+  const done=t=>{$('said').textContent=t;setTimeout(()=>{$('said').textContent=''},2500)};
+  const manual=()=>{$('out').focus();$('out').select();done('Selected. Press Ctrl+C to copy.')};
+  try{navigator.clipboard.writeText($('out').value).then(()=>done('Copied'),manual)}catch(e){manual()}
+});
+render();
+}
+</script>
+</body>
+</html>

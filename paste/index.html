@@ -3,210 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0e13">
 <meta name="description" content="varnic.org paste — text between devices, short links, no account.">
 <meta name="edge-api" content="https://api.varnic.org">
 <title>Paste — varnic.org</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <style>
-  :root {
-    --bg: #0b0e13;
-    --panel: #121722;
-    --panel-2: #171d2a;
-    --line: rgba(255, 255, 255, .08);
-    --ink: #e8edf5;
-    --muted: #8b93a7;
-    --accent: #7dbf63;
-  }
+  :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    background: radial-gradient(120% 90% at 50% 0%, #151d16 0%, var(--bg) 55%);
-    color: var(--ink);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  header {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: max(12px, env(safe-area-inset-top)) 14px 8px;
-  }
-  .back {
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 13px;
-    border: 1px solid var(--line);
-    padding: 5px 10px;
-    border-radius: 9px;
-    white-space: nowrap;
-  }
-  .back:hover { color: var(--ink); border-color: rgba(255, 255, 255, .2); }
-  h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
-  .note { margin-left: auto; color: var(--muted); font-size: 11.5px; }
-
-  main {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 4px 12px 8px;
-    display: flex;
-  }
-  .panel {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    overflow: hidden;
-  }
-  .bar {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 8px;
-    border-bottom: 1px solid var(--line);
-    flex-wrap: wrap;
-  }
-  .grow { flex: 1 1 auto; }
-  .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-  select {
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 7px 6px;
-  }
-
-  button {
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 7px 11px;
-    cursor: pointer;
-  }
-  button:active { transform: scale(.97); }
-  button.primary {
-    background: rgba(125, 191, 99, .18);
-    border-color: rgba(125, 191, 99, .4);
-    color: #c9edbb;
-  }
-  button:disabled { opacity: .5; }
-
-  textarea {
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    resize: none;
-    border: 0;
-    outline: 0;
-    padding: 14px;
-    background: #0e1118;
-    color: #dbe3f0;
-    font-family: ui-monospace, "SF Mono", "Roboto Mono", monospace;
-    font-size: 13.5px;
-    line-height: 1.55;
-    tab-size: 2;
-  }
-  textarea::placeholder { color: #5a6274; }
-
-  footer {
-    flex: 0 0 auto;
-    padding: 0 14px max(10px, env(safe-area-inset-bottom));
-    color: #6d7383;
-    font-size: 11.5px;
-    line-height: 1.5;
-  }
-  footer strong { color: var(--muted); font-weight: 600; }
-
-  /* share sheet */
-  .sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    display: grid;
-    place-items: center;
-    padding: 20px;
-    background: rgba(0, 0, 0, .55);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
-  }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; font: 14px/1.5 ui-monospace, Consolas, Menlo, monospace; }
+  header, .bar, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  h1 { margin: 0; font-size: 1.1rem; }
+  .grow { flex: 1; }
+  .note { margin-left: auto; }
+  main, .panel { flex: 1; min-height: 0; display: flex; }
+  .panel { flex-direction: column; gap: .5rem; }
+  textarea, iframe { flex: 1; min-height: 0; width: 100%; font: inherit; resize: none; }
+  footer { font-size: 12px; }
+  .sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: #000a; }
   .sheet[hidden] { display: none; }
-  .sheet-card {
-    width: 100%;
-    max-width: 540px;
-    padding: 18px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
-  }
-  .sheet-card h2 { margin: 0 0 6px; font-size: 16px; }
-  .sheet-card p {
-    margin: 0 0 12px;
-    color: var(--muted);
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  #pasteUrl {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    background: #0e1118;
-    color: #dbe3f0;
-    font-family: ui-monospace, "SF Mono", "Roboto Mono", monospace;
-    font-size: 12px;
-  }
-  .meta { margin-top: 8px; color: var(--muted); font-size: 11.5px; }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
-  #toast {
-    position: fixed;
-    left: 50%;
-    bottom: calc(18px + env(safe-area-inset-bottom));
-    transform: translate(-50%, 10px);
-    z-index: 90;
-    padding: 9px 16px;
-    border-radius: 999px;
-    background: #0b120d;
-    color: #c6ffb8;
-    border: 1px solid rgba(125, 191, 99, .4);
-    font-size: 12.5px;
-    font-weight: 600;
-    max-width: min(92vw, 560px);
-    text-align: center;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease;
-  }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-  @media (max-width: 520px) {
-    .note { display: none; }
-    h1 { font-size: 15.5px; }
-  }
+  .sheet-card { width: 100%; max-width: 32rem; padding: 0 1rem 1rem; background: Canvas; border: 1px solid; }
+  #pasteUrl { width: 100%; font: inherit; }
+  .actions { justify-content: flex-end; margin-top: .75rem; }
+  #toast { position: fixed; left: 50%; bottom: 1rem; translate: -50%; padding: .4rem .8rem; background: Canvas; border: 1px solid; visibility: hidden; }
+  #toast.show { visibility: visible; }
+  @media (max-width: 520px) { .note { display: none; } }
 </style>
 </head>
 <body>

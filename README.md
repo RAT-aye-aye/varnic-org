@@ -14,9 +14,10 @@ page works without it, storing the text in the URL instead.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The varnic.org home page (links to the lab, paste, chess, source) |
+| `index.html` | The varnic.org home page (links to the lab, paste, combiner, chess, source) |
 | `lab/index.html` | The HTML Lab: editor + live sandboxed preview |
 | `paste/index.html` | Paste: short links via the edge, or text inside the URL |
+| `combiner/index.html` | Command Combiner: many Minecraft Java commands into one command block install |
 | `icon.svg` | Green-flame favicon |
 | `tools/test-lab.js` | Headless tests for the lab (jsdom) |
 | `tools/test-paste.js` | Headless tests for the paste page's offline mode (jsdom) |
